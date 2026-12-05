@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.samy_sayed.twa",
+      "sha256_cert_fingerprints": [
+        "A6:E5:66:5E:B3:01:A5:91:0B:76:E3:CC:60:9A:F2:43:39:E5:87:A0:07:B5:8D:D4:3D:E5:CE:7F:73:2C:B5:4A"
+      ]
+    }
+  }
+]
