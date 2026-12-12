@@ -590,7 +590,7 @@ ar: {
   th_ocean:'أزرق المحيط', th_emerald:'زمرد الشفق', th_amethyst:'بنفسجي ملكي', th_coral:'مرجاني الغروب', th_slate:'رمادي أوبسيديان',
   profiles:'الحسابات', addProfile:'حساب جديد', switchProfile:'تبديل', deleteProfile:'مسح الحساب', current:'الحالي', editProfile:'تعديل الملف الشخصي',
   backup:'النسخة الاحتياطية', backupNote:'خد نسخة من كل البيانات (كل الحسابات) في ملف، ورجّعها في أي وقت أو على أي جهاز.',
-  exportJson:'تصدير البيانات (JSON)', importJson:'استيراد البيانات', importOk:'البيانات رجعت تمام ✅', importBad:'الملف ده مش مظبوط ❌', importConfirm:'الاستيراد هيستبدل كل البيانات الحالية باللي في الملف. نكمل؟',
+  exportJson:'تصدير البيانات (JSON)', importJson:'استيراد البيانات', importOk:'البيانات رجعت تمام ✅', importBad:'الملف ده مش مظبوط ❌', importConfirm:'الاستيراد هيستبدل كل البيانات الحالية باللي في الملف. نكمل؟', planConfirm:'هيتضاف {n} هدف مذاكرة من «{title}» لبروفايل {name}، ومش هيتمسح أي حاجة من بياناته. نكمل؟', planOk:'اتضاف {n} هدف مذاكرة ✅', planNone:'الخطة دي متضافة قبل كده ✅',
   clearData:'ابدأ من الأول', clearConfirm:'كل بيانات {name} (صلوات، دروس، أهداف، تركيز) هتتمسح ومش هترجع. متأكد؟',
   deleteConfirm:'حساب {name} هيتمسح بكل بياناته. متأكد؟', lastProfile:'لازم يفضل حساب واحد على الأقل',
   deleteLessonQ:'تمسح درس {name}؟', deleteGoalQ:'تمسح الهدف ده؟', deleteHabitQ:'تمسح "{name}"؟',
@@ -684,7 +684,7 @@ en: {
   th_ocean:'Oceanic Cobalt', th_emerald:'Emerald Aurora', th_amethyst:'Royal Amethyst', th_coral:'Sunset Coral', th_slate:'Obsidian Slate',
   profiles:'Profiles', addProfile:'Add profile', switchProfile:'Switch', deleteProfile:'Delete profile', current:'Current', editProfile:'Edit profile',
   backup:'Backup', backupNote:'Save a copy of all data (every profile) to a file and restore it anytime, on any device.',
-  exportJson:'Export data (JSON)', importJson:'Import data', importOk:'Data restored ✅', importBad:'That file isn’t valid ❌', importConfirm:'Importing replaces all current data with the file’s contents. Continue?',
+  exportJson:'Export data (JSON)', importJson:'Import data', importOk:'Data restored ✅', importBad:'That file isn’t valid ❌', importConfirm:'Importing replaces all current data with the file’s contents. Continue?', planConfirm:'{n} study goals from “{title}” will be added to {name}’s profile. Nothing will be deleted. Continue?', planOk:'{n} study goals added ✅', planNone:'This plan was already added ✅',
   clearData:'Start fresh', clearConfirm:'All of {name}’s data (prayers, lessons, goals, focus) will be permanently erased. Are you sure?',
   deleteConfirm:'{name}’s profile and all its data will be deleted. Are you sure?', lastProfile:'At least one profile must remain',
   deleteLessonQ:'Delete the {name} lesson?', deleteGoalQ:'Delete this goal?', deleteHabitQ:'Delete “{name}”?',
@@ -1717,7 +1717,9 @@ function handleImportFile(file) {
   const r = new FileReader();
   r.onload = async () => {
     try {
-      const raw = JSON.parse(r.result), d = raw && raw.data && raw.data.profiles ? raw.data : raw;
+      const raw = JSON.parse(r.result);
+      if (raw && raw.app === 'khotty-planner' && raw.kind === 'goals') return importGoalPlan(raw);
+      const d = raw && raw.data && raw.data.profiles ? raw.data : raw;
       if (!d || !Array.isArray(d.profiles) || !d.profiles.length) throw new Error('bad');
       if (!(await confirmDialog(t('importConfirm')))) return;
       const cid = S.settings.gClientId;
@@ -1728,6 +1730,25 @@ function handleImportFile(file) {
     } catch (e) { toast(t('importBad'), '⚠️'); }
   };
   r.readAsText(file);
+}
+
+/* Merge a study plan (kind:'goals') into the active profile without touching other data */
+async function importGoalPlan(raw) {
+  const list = Array.isArray(raw.acadGoals) ? raw.acadGoals : [];
+  const ok = list.filter(g => g && typeof g.title === 'string' && g.title.trim() && /^\d{4}-\d{2}-\d{2}$/.test(g.date || ''));
+  if (!ok.length) throw new Error('bad');
+  const p = P(), have = new Set(p.acadGoals.map(g => g.importKey).filter(Boolean));
+  const fresh = ok.filter(g => !g.importKey || !have.has(g.importKey));
+  if (!fresh.length) { toast(t('planNone'), 'ℹ️'); return; }
+  if (!(await confirmDialog(t('planConfirm', { n:fresh.length, title:raw.title || '', name:p.name }), t('confirm')))) return;
+  fresh.forEach(g => {
+    const id = uid();
+    p.acadGoals.push({ id, subject:String(g.subject || '').slice(0, 40), title:g.title.trim(), date:g.date,
+      time:/^\d{2}:\d{2}$/.test(g.time || '') ? g.time : '', priority:['high', 'med', 'low'].includes(g.priority) ? g.priority : 'med',
+      done:false, doneAt:null, importKey:g.importKey || null });
+    syncMark(p, 'A:' + id);
+  });
+  UI.view = 'study'; S.ui.view = 'study'; UI.enter = true; commit(); window.scrollTo({ top:0 }); toast(t('planOk', { n:fresh.length }), '📚');
 }
 
 /* ---------- Actions ---------- */
