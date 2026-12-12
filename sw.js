@@ -1,5 +1,5 @@
 /* خطتي — Service Worker: يخلي التطبيق يفتح ويشتغل من غير إنترنت */
-const VERSION = 'khotty-v3';
+const VERSION = 'khotty-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png'];
 const FONT_CACHE = 'khotty-fonts';
 
